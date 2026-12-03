@@ -1,11 +1,9 @@
 import os
 from collections.abc import Iterator
-from contextlib import suppress
 from uuid import uuid4
 
-import allure
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Error, Page, expect, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
 
 from ui_tests.pages.dashboard_page import DashboardPage
 from ui_tests.test_data import LOW_NOTIFICATION_THRESHOLD
@@ -25,30 +23,23 @@ def browser() -> Iterator[Browser]:
             executable_path=os.getenv("IPS_CHROMIUM_EXECUTABLE"),
             proxy={"server": proxy_server} if proxy_server else None,
         )
-        try:
-            yield chromium
-        finally:
-            chromium.close()
+        yield chromium
+        chromium.close()
 
 
 @pytest.fixture
 def context(browser: Browser) -> Iterator[BrowserContext]:
     browser_context = browser.new_context()
-    try:
-        yield browser_context
-    finally:
-        browser_context.close()
+    yield browser_context
+    browser_context.close()
 
 
 @pytest.fixture
-def page(context: BrowserContext) -> Iterator[Page]:
+def page(context: BrowserContext) -> Page:
     test_page = context.new_page()
     test_page.set_default_timeout(UI_TIMEOUT_MS)
     test_page.set_default_navigation_timeout(NAVIGATION_TIMEOUT_MS)
-    try:
-        yield test_page
-    finally:
-        test_page.close()
+    return test_page
 
 
 @pytest.fixture
@@ -58,9 +49,8 @@ def test_pump_id() -> str:
 
 @pytest.fixture
 def dashboard(page: Page, test_pump_id: str) -> DashboardPage:
-    dashboard_page = DashboardPage(page, test_pump_id)
-    dashboard_page.open()
-    dashboard_page.select_new_pump()
+    dashboard_page = DashboardPage(page)
+    dashboard_page.open_for_pump(test_pump_id)
     return dashboard_page
 
 
@@ -72,15 +62,3 @@ def dashboard_with_existing_alert(dashboard: DashboardPage) -> DashboardPage:
     return dashboard
 
 
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
-    result = yield
-    report = result.get_result()
-    browser_page = item.funcargs.get("page")
-    if report.when == "call" and report.failed and browser_page and not browser_page.is_closed():
-        with suppress(Error):
-            allure.attach(
-                browser_page.screenshot(timeout=2_000),
-                name="Dashboard при падении теста",
-                attachment_type=allure.attachment_type.PNG,
-            )

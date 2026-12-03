@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 import allure
 import pytest
 
@@ -15,7 +13,7 @@ from ui_tests.test_data import HIGH_NOTIFICATION_THRESHOLD, LOW_NOTIFICATION_THR
         pytest.param(HIGH_NOTIFICATION_THRESHOLD, id="high-boundary"),
     ],
 )
-def test_dashboard_adds_one_alert(dashboard: DashboardPage, glucose_value: Decimal):
+def test_dashboard_adds_one_alert(dashboard: DashboardPage, glucose_value: str):
     initial_alerts_count = dashboard.read_alerts_count()
 
     dashboard.send_glucose(glucose_value)
